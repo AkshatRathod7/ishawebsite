@@ -1,294 +1,70 @@
+// Isha Ostwal: theme, nav, the journey curve and the talk clip. The page is complete without any of it.
+(() => {
+  const root = document.documentElement;
 
-// Smooth reveal animations on scroll
-document.addEventListener('DOMContentLoaded', () => {
-    // Add fade-in class to elements
-    const observerOptions = {
-        threshold: 0.1,
-        rootMargin: '0px 0px -50px 0px'
-    };
+  // Theme: same key as dreamsvin.com. The saved choice is applied by the inline script in <head>.
+  const themeBtn = document.querySelector("[data-theme-toggle]");
+  const label = () => themeBtn.setAttribute("aria-label", root.dataset.theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  label();
+  themeBtn.addEventListener("click", () => {
+    const dark = root.dataset.theme !== "dark";
+    if (dark) root.dataset.theme = "dark";
+    else delete root.dataset.theme;
+    try { localStorage.setItem("dsv-theme", dark ? "dark" : "light"); } catch {}
+    label();
+  });
 
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-            }
-        });
-    }, observerOptions);
+  // Phone menu
+  const menuBtn = document.querySelector("[data-menu]");
+  const links = document.getElementById("nav-links");
+  const setMenu = (open) => {
+    links.classList.toggle("is-open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+  };
+  menuBtn.addEventListener("click", () => setMenu(!links.classList.contains("is-open")));
+  links.addEventListener("click", (e) => e.target.closest("a") && setMenu(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && links.classList.contains("is-open")) { setMenu(false); menuBtn.focus(); }
+  });
 
-    // Observe all cards and sections
-    document.querySelectorAll('.expertise-card, .theme-card, .community-card, .service-item, .impact-stat').forEach(el => {
-        el.classList.add('fade-in');
-        observer.observe(el);
-    });
+  // Reading progress, and the phone version of the journey line
+  const nav = document.querySelector(".nav");
+  const miles = document.querySelector(".miles");
+  let queued = false;
+  const onScroll = () => {
+    queued = false;
+    const max = root.scrollHeight - innerHeight;
+    nav.style.setProperty("--p", max > 0 ? Math.min(1, scrollY / max) : 0);
+    nav.classList.toggle("is-stuck", scrollY > 8);
+    const r = miles.getBoundingClientRect();
+    miles.style.setProperty("--draw", Math.min(1, Math.max(0, (innerHeight * 0.7 - r.top) / r.height)));
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } };
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue);
+  onScroll();
 
-    // Smooth scroll for anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function (e) {
-            e.preventDefault();
-            const target = document.querySelector(this.getAttribute('href'));
-            if (target) {
-                target.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
-            }
-        });
-    });
-
-    // Parallax effect for glows
-    let ticking = false;
-    window.addEventListener('scroll', () => {
-        if (!ticking) {
-            requestAnimationFrame(() => {
-                const scrollY = window.scrollY;
-                document.querySelectorAll('.glow').forEach((glow, index) => {
-                    const speed = 0.05 + (index * 0.02);
-                    glow.style.transform = `translateY(${scrollY * speed}px)`;
-                });
-                ticking = false;
-            });
-            ticking = true;
-        }
-    });
-
-    // ===== AUTOMATIC GALLERY SLIDER =====
-    initGallerySlider();
-
-    // ===== 3D TILT EFFECT FOR PORTRAIT =====
-    init3DTilt();
-
-    // ===== TYPEWRITER EFFECT =====
-    initTypewriter();
-
-    // ===== ROTATING ROLES =====
-    initRotatingRoles();
-
-    // ===== TIMELINE ANIMATION =====
-    initTimeline();
-
-    console.log('✨ Isha Ostwal - Speaker Website Loaded');
-});
-
-// Gallery Auto-Slider
-// Gallery Auto-Slider
-function initGallerySlider() {
-    const track = document.querySelector('.gallery-track');
-    if (!track) return;
-
-    // Clone items for infinite loop
-    const items = track.innerHTML;
-    track.innerHTML = items + items;
-
-    // Animation logic
-    let scrollPos = 0;
-    const speed = 0.5; // Adjust speed here
-
-    function animate() {
-        scrollPos -= speed;
-        // Reset when first set is fully scrolled
-        if (scrollPos <= -track.scrollWidth / 2) {
-            scrollPos = 0;
-        }
-        track.style.transform = `translateX(${scrollPos}px)`;
-        requestAnimationFrame(animate);
+  // Current section in the nav
+  const byId = new Map([...links.querySelectorAll("a[href^='#']")].map((a) => [a.hash.slice(1), a]));
+  const spy = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const a = byId.get(e.target.id);
+      if (e.isIntersecting) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
     }
+  }, { rootMargin: "-45% 0px -54% 0px" });
+  byId.forEach((_, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
 
-    animate();
-}
+  // Draw the curve once
+  const curve = document.querySelector(".curve");
+  const draw = new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) { curve.classList.add("is-in"); draw.disconnect(); }
+  }, { rootMargin: "0px 0px -25% 0px" });
+  draw.observe(curve);
 
-// Add CSS for fade-in animation
-const style = document.createElement('style');
-style.textContent = `
-    .fade -in {
-        opacity: 0;
-        transform: translateY(20px);
-        transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-        .fade -in.visible {
-    opacity: 1;
-    transform: translateY(0);
-}
-    .gallery - track {
-    transition: none;
-}
-`;
-document.head.appendChild(style);
-
-// ===== 3D TILT EFFECT FUNCTION =====
-function init3DTilt() {
-    const container = document.getElementById('portrait-tilt');
-    if (!container) return;
-
-    const frame = container.querySelector('.portrait-frame');
-    const shine = container.querySelector('.portrait-shine');
-    const badges = container.querySelectorAll('.floating-badge');
-
-    const maxTilt = 15; // Maximum tilt angle in degrees
-    const maxMove = 15; // Maximum badge movement in pixels
-
-    container.addEventListener('mousemove', (e) => {
-        const rect = container.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-
-        // Calculate mouse position relative to center (-1 to 1)
-        const mouseX = (e.clientX - centerX) / (rect.width / 2);
-        const mouseY = (e.clientY - centerY) / (rect.height / 2);
-
-        // Calculate tilt angles
-        const tiltX = -mouseY * maxTilt; // Inverted for natural feel
-        const tiltY = mouseX * maxTilt;
-
-        // Apply 3D transform to frame
-        frame.style.transform = `
-rotateX(${tiltX}deg)
-rotateY(${tiltY}deg)
-translateZ(10px)
-    `;
-
-        // Move shine based on mouse position
-        if (shine) {
-            const shineX = 50 + mouseX * 30;
-            const shineY = 50 + mouseY * 30;
-            shine.style.background = `
-linear - gradient(
-    ${135 + mouseX * 20}deg,
-    transparent 0 %,
-    transparent 35 %,
-    rgba(255, 255, 255, 0.08) 45 %,
-    rgba(255, 255, 255, 0.15) 50 %,
-    rgba(255, 255, 255, 0.08) 55 %,
-    transparent 65 %,
-    transparent 100 %
-                )
-    `;
-        }
-
-        // Parallax effect on badges
-        badges.forEach((badge, index) => {
-            const direction = index % 2 === 0 ? 1 : -1;
-            const depth = 0.5 + (index * 0.2);
-            const moveX = mouseX * maxMove * depth * direction;
-            const moveY = mouseY * maxMove * depth;
-            badge.style.transform = `translateY(${- 10 + moveY}px) translateX(${moveX}px)`;
-        });
-    });
-
-    container.addEventListener('mouseleave', () => {
-        // Reset transforms smoothly
-        frame.style.transition = 'transform 0.5s ease-out';
-        frame.style.transform = 'rotateX(0) rotateY(0) translateZ(0)';
-
-        badges.forEach(badge => {
-            badge.style.transition = 'transform 0.5s ease-out';
-            badge.style.transform = 'translateY(0) translateX(0)';
-        });
-
-        // Reset transition after animation
-        setTimeout(() => {
-            frame.style.transition = 'transform 0.1s ease-out';
-            badges.forEach(badge => {
-                badge.style.transition = 'transform 0.3s ease';
-            });
-        }, 500);
-    });
-
-    container.addEventListener('mouseenter', () => {
-        frame.style.transition = 'transform 0.1s ease-out';
-    });
-}
-
-// ===== TYPEWRITER EFFECT =====
-function initTypewriter() {
-    const typewriterElement = document.getElementById('typewriter');
-    if (!typewriterElement) return;
-
-    const phrases = [
-        "Helping founders, brands, and institutions scale through systems, GTM strategy, and community-led growth.",
-        "Building growth engines that create opportunities on autopilot.",
-        "Designing networking systems that compound value over time.",
-        "Turning vision into velocity for ambitious leaders."
-    ];
-
-    let phraseIndex = 0;
-    let charIndex = 0;
-    let isDeleting = false;
-    let typingSpeed = 50;
-
-    function type() {
-        const currentPhrase = phrases[phraseIndex];
-
-        if (isDeleting) {
-            typewriterElement.textContent = currentPhrase.substring(0, charIndex - 1);
-            charIndex--;
-            typingSpeed = 30;
-        } else {
-            typewriterElement.textContent = currentPhrase.substring(0, charIndex + 1);
-            charIndex++;
-            typingSpeed = 50;
-        }
-
-        if (!isDeleting && charIndex === currentPhrase.length) {
-            // Pause at end of phrase
-            typingSpeed = 2000;
-            isDeleting = true;
-        } else if (isDeleting && charIndex === 0) {
-            isDeleting = false;
-            phraseIndex = (phraseIndex + 1) % phrases.length;
-            typingSpeed = 500;
-        }
-
-        setTimeout(type, typingSpeed);
-    }
-
-    // Start typing after a delay for other animations
-    setTimeout(type, 2000);
-}
-
-// ===== ROTATING ROLES =====
-function initRotatingRoles() {
-    const roles = document.querySelectorAll('.rotating-roles .role');
-    if (roles.length === 0) return;
-
-    let currentIndex = 0;
-
-    function rotateRoles() {
-        // Remove active class from current
-        roles[currentIndex].classList.remove('active');
-
-        // Move to next role
-        currentIndex = (currentIndex + 1) % roles.length;
-
-        // Add active class to new current
-        roles[currentIndex].classList.add('active');
-    }
-
-    // Rotate every 2.5 seconds
-    setInterval(rotateRoles, 2500);
-}
-// ===== TIMELINE ANIMATION FUNCTION =====
-function initTimeline() {
-    const timelineItems = document.querySelectorAll('.timeline-item');
-    if (!timelineItems.length) return;
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, {
-        threshold: 0, // Trigger as soon as 1px is visible
-        rootMargin: '0px 0px -20px 0px'
-    });
-
-    timelineItems.forEach(item => {
-        observer.observe(item);
-    });
-
-    // Force check on load
-    setTimeout(() => {
-        window.dispatchEvent(new Event('scroll'));
-    }, 100);
-}
+  // The talk clip is muted and has controls. It plays only while on screen, and never for reduced motion.
+  const clip = document.querySelector("video");
+  if (clip && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) clip.play().catch(() => {}); else clip.pause(); }, { threshold: 0.6 }).observe(clip);
+  }
+})();
